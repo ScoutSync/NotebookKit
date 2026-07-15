@@ -1,0 +1,56 @@
+name: Live Zeppelin Integration
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 4 * * *"
+  pull_request:
+    types: [opened, synchronize, reopened, labeled]
+
+jobs:
+  live:
+    if: |
+      github.event_name == 'workflow_dispatch' ||
+      github.event_name == 'schedule' ||
+      contains(github.event.pull_request.labels.*.name, 'run-live-zeppelin')
+    runs-on: ubuntu-latest
+    env:
+      NOTEBOOKKIT_LIVE: "1"
+      ZEPPELIN_BASE_URL: "http://127.0.0.1:8080"
+      ZEPPELIN_ACCESS_TOKEN: "token"
+      NOTEBOOKKIT_WORKSPACE_ID: "ws-sample"
+      NOTEBOOKKIT_USER_ID: "ci-user"
+      NOTEBOOKKIT_NOTEBOOK_ID: "ci-live-notebook"
+      VITE_ZEPPELIN_BASE_URL: "http://127.0.0.1:8080"
+      VITE_ZEPPELIN_ACCESS_TOKEN: "token"
+      VITE_NOTEBOOKKIT_WORKSPACE_ID: "ws-sample"
+      VITE_NOTEBOOKKIT_USER_ID: "ci-user"
+      VITE_NOTEBOOKKIT_NOTEBOOK_ID: "ci-live-notebook"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.14.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm live:zeppelin:up
+      - name: Wait for Zeppelin health
+        run: |
+          for i in {1..90}; do
+            if curl -fsS http://127.0.0.1:8080/api/version > /dev/null; then
+              echo "Zeppelin is ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Timed out waiting for Zeppelin"
+          exit 1
+      - run: pnpm live:zeppelin:seed
+      - run: NOTEBOOKKIT_LIVE=1 pnpm --filter @notebook/examples-adapter-live-harness test:live
+      - run: pnpm --filter @notebook/examples-host-web-zeppelin exec playwright install chromium
+      - run: NOTEBOOKKIT_LIVE=1 pnpm --filter @notebook/examples-host-web-zeppelin test:smoke
+      - if: always()
+        run: pnpm live:zeppelin:down

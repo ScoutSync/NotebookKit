@@ -1,0 +1,458 @@
+:root {
+  color-scheme: light;
+  --bg: #f2f3ee;
+  --bg-soft: #fbf9f2;
+  --ink: #101f22;
+  --ink-soft: #3f565b;
+  --panel: rgba(255, 255, 255, 0.8);
+  --panel-border: rgba(16, 31, 34, 0.13);
+  --accent: #13796f;
+  --accent-strong: #0e5850;
+  --chart-base: #7c8d92;
+  --chart-strategy: #26c58f;
+  --negative: #ad2d48;
+  --positive: #0d7a49;
+  --shadow: 0 18px 42px rgba(12, 46, 50, 0.14);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background:
+    radial-gradient(circle at 18% 14%, rgba(250, 166, 112, 0.28), transparent 38%),
+    radial-gradient(circle at 86% 5%, rgba(38, 197, 143, 0.26), transparent 42%),
+    linear-gradient(180deg, var(--bg-soft), var(--bg));
+  color: var(--ink);
+  font-family: "Space Grotesk", "IBM Plex Sans", "Avenir Next", sans-serif;
+}
+
+#root {
+  width: 100%;
+}
+
+.trade-app-shell {
+  width: min(1240px, 100% - 2.2rem);
+  margin: 1.4rem auto 2.5rem;
+  display: grid;
+  gap: 1rem;
+}
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--panel-border);
+  border-radius: 18px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(9px);
+  padding: 1rem 1.1rem;
+  animation: panel-enter 420ms ease-out both;
+}
+
+.stack {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.hero-panel {
+  background:
+    linear-gradient(145deg, rgba(255, 255, 255, 0.72), rgba(249, 255, 252, 0.68)),
+    linear-gradient(120deg, rgba(19, 121, 111, 0.15), rgba(250, 166, 112, 0.14));
+}
+
+.hero-panel h1 {
+  margin: 0.25rem 0;
+  font-size: clamp(1.4rem, 2.2vw, 2.2rem);
+  letter-spacing: -0.02em;
+}
+
+.hero-panel p {
+  margin: 0;
+  color: var(--ink-soft);
+  max-width: 75ch;
+}
+
+.eyebrow {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  font-size: 0.72rem;
+  color: var(--accent-strong);
+}
+
+.control-panel {
+  display: grid;
+  gap: 0.9rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.control-group {
+  display: grid;
+  gap: 0.45rem;
+}
+
+.control-group label {
+  font-weight: 600;
+  font-size: 0.9rem;
+  color: var(--ink-soft);
+}
+
+input[type="range"] {
+  accent-color: var(--accent);
+}
+
+.cash-control input {
+  width: 100%;
+  border-radius: 10px;
+  border: 1px solid rgba(16, 31, 34, 0.24);
+  padding: 0.42rem 0.55rem;
+  background: rgba(255, 255, 255, 0.88);
+  font: inherit;
+}
+
+.metrics-grid {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+}
+
+.metric-card h3 {
+  margin: 0;
+  font-size: 0.85rem;
+  color: var(--ink-soft);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.metric-value {
+  margin: 0.35rem 0 0;
+  font-size: 1.34rem;
+  font-weight: 700;
+}
+
+.metric-value.positive {
+  color: var(--positive);
+}
+
+.metric-value.negative {
+  color: var(--negative);
+}
+
+.chart-panel h2,
+.table-panel h2,
+.panel h2,
+.panel h3,
+.panel h4 {
+  margin: 0;
+}
+
+.chart-shell,
+.drawdown-shell {
+  background: rgba(255, 255, 255, 0.64);
+  border: 1px solid rgba(16, 31, 34, 0.1);
+  border-radius: 14px;
+  padding: 0.75rem;
+}
+
+.chart-shell svg,
+.drawdown-shell svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+.chart-canvas {
+  width: 100%;
+  min-height: 120px;
+}
+
+.chart-shell .recharts-default-legend,
+.drawdown-shell .recharts-default-legend,
+.notebook-artifact--chart-recharts .recharts-default-legend {
+  font-size: 0.8rem;
+}
+
+.chart-shell .recharts-text,
+.drawdown-shell .recharts-text,
+.notebook-artifact--chart-recharts .recharts-text {
+  fill: var(--ink-soft);
+}
+
+.chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.9rem;
+  margin-top: 0.55rem;
+  color: var(--ink-soft);
+  font-size: 0.85rem;
+}
+
+.dot {
+  width: 0.72rem;
+  height: 0.72rem;
+  border-radius: 999px;
+  display: inline-block;
+  margin-right: 0.35rem;
+  transform: translateY(1px);
+}
+
+.dot.benchmark {
+  background: var(--chart-base);
+}
+
+.dot.strategy {
+  background: var(--chart-strategy);
+}
+
+.table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+table {
+  border-collapse: collapse;
+  width: 100%;
+  min-width: 640px;
+  font-size: 0.9rem;
+}
+
+th,
+td {
+  text-align: right;
+  padding: 0.44rem 0.5rem;
+  border-bottom: 1px dashed rgba(16, 31, 34, 0.16);
+}
+
+th:first-child,
+td:first-child {
+  text-align: left;
+}
+
+.notebook-grid {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.notebook-stack {
+  display: grid;
+  gap: 0.8rem;
+}
+
+.notebook-panel {
+  min-height: 260px;
+}
+
+.tutorial-catalog-grid {
+  display: grid;
+  gap: 0.8rem;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.tutorial-catalog {
+  min-height: 100%;
+}
+
+.tutorial-catalog-header {
+  gap: 0.3rem;
+}
+
+.tutorial-feature-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.tutorial-feature-card {
+  border: 1px solid rgba(16, 31, 34, 0.16);
+  border-radius: 12px;
+  padding: 0.6rem 0.65rem;
+  background: rgba(255, 255, 255, 0.62);
+}
+
+.tutorial-feature-card.is-emphasized {
+  border-color: rgba(19, 121, 111, 0.42);
+  background: rgba(19, 121, 111, 0.1);
+}
+
+.tutorial-feature-card p {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.38;
+}
+
+.tutorial-feature-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 0.5rem;
+}
+
+.tutorial-feature-head h4 {
+  margin: 0;
+  font-size: 0.93rem;
+}
+
+.tutorial-feature-head span {
+  border-radius: 999px;
+  border: 1px solid rgba(16, 31, 34, 0.18);
+  background: rgba(255, 255, 255, 0.8);
+  padding: 0.15rem 0.45rem;
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--ink-soft);
+  white-space: nowrap;
+}
+
+.tutorial-workflow {
+  gap: 0.65rem;
+}
+
+.workflow-list {
+  margin: 0;
+  padding-left: 1.15rem;
+  display: grid;
+  gap: 0.55rem;
+}
+
+.workflow-item {
+  border: 1px dashed rgba(16, 31, 34, 0.24);
+  border-radius: 12px;
+  padding: 0.58rem 0.62rem;
+  background: rgba(255, 255, 255, 0.54);
+}
+
+.workflow-item h4 {
+  margin: 0;
+  font-size: 0.91rem;
+}
+
+.workflow-item p {
+  margin: 0.35rem 0 0;
+  color: var(--ink-soft);
+  font-size: 0.84rem;
+  line-height: 1.38;
+}
+
+.workflow-item.is-done {
+  border-color: rgba(13, 122, 73, 0.38);
+  background: rgba(13, 122, 73, 0.1);
+}
+
+.workflow-item.is-pending {
+  border-color: rgba(16, 31, 34, 0.24);
+}
+
+.workflow-item.is-warning {
+  border-color: rgba(173, 45, 72, 0.4);
+  background: rgba(173, 45, 72, 0.08);
+}
+
+.tutorial-metadata-grid {
+  display: grid;
+  gap: 0.55rem;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+}
+
+.tutorial-metadata-grid p {
+  margin: 0;
+  border: 1px solid rgba(16, 31, 34, 0.14);
+  border-radius: 10px;
+  padding: 0.45rem 0.55rem;
+  background: rgba(255, 255, 255, 0.66);
+  font-size: 0.85rem;
+}
+
+.notebook-insights ul {
+  margin: 0;
+  padding-left: 1.1rem;
+  display: grid;
+  gap: 0.35rem;
+}
+
+.notebook-insights li {
+  font-size: 0.9rem;
+}
+
+.notebook-artifact--chart-recharts {
+  border: 1px solid rgba(16, 31, 34, 0.14);
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.7);
+  padding: 0.5rem 0.6rem;
+}
+
+.chart-artifact-title {
+  margin: 0 0 0.4rem;
+  font-weight: 600;
+  color: var(--ink-soft);
+}
+
+.status-line {
+  margin: 0;
+  border-radius: 12px;
+  padding: 0.55rem 0.7rem;
+  font-weight: 600;
+}
+
+.status-line.error {
+  border: 1px solid rgba(173, 45, 72, 0.32);
+  background: rgba(173, 45, 72, 0.12);
+  color: #7f2135;
+}
+
+.muted {
+  margin: 0;
+  color: var(--ink-soft);
+}
+
+@media (max-width: 1120px) {
+  .tutorial-catalog-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .notebook-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 760px) {
+  .trade-app-shell {
+    width: min(100% - 1rem, 920px);
+    margin: 0.7rem auto 1.3rem;
+    gap: 0.7rem;
+  }
+
+  .panel {
+    padding: 0.82rem;
+    border-radius: 14px;
+  }
+
+  .metrics-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .tutorial-catalog-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@keyframes panel-enter {
+  from {
+    opacity: 0;
+    transform: translateY(7px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}

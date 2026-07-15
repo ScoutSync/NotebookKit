@@ -1,0 +1,13 @@
+
+ RUN  v3.2.6 /Users/pkeddie/Projects/notebookit/examples/adapter-live-harness
+
+ ❯ tests/live.integration.test.ts (2 tests | 1 failed) 1034ms
+   ✓ live zeppelin harness > runs conformance checks against a live Zeppelin instance  409ms
+   × live zeppelin harness > handles one-time auth refresh/retry, reconnect, conflict, and cancel flow 623ms
+     → Notebook revision conflict
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 1 passed (2)
+   Start at  09:38:33
+   Duration  1.93s (transform 197ms, setup 0ms, collect 236ms, tests 1.03s, environment 0ms, prepare 232ms)
+

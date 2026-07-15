@@ -1,0 +1,50 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://notebookkit.dev/schemas/result.schema.json",
+  "title": "ResultRecord",
+  "type": "object",
+  "required": [
+    "id",
+    "notebookId",
+    "cellId",
+    "prompt",
+    "executionPlan",
+    "toolInvocations",
+    "datasets",
+    "artifacts",
+    "status",
+    "summary",
+    "metadata",
+    "provenance",
+    "createdAt",
+    "startedAt",
+    "endedAt"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "notebookId": { "type": "string" },
+    "cellId": { "type": "string" },
+    "prompt": { "type": "string" },
+    "executionPlan": { "type": "object", "additionalProperties": true },
+    "toolInvocations": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": true }
+    },
+    "datasets": {
+      "type": "array",
+      "items": { "$ref": "./dataset.schema.json" }
+    },
+    "artifacts": {
+      "type": "array",
+      "items": { "$ref": "./artifact.schema.json" }
+    },
+    "status": { "enum": ["succeeded", "failed", "canceled"] },
+    "summary": { "type": "string" },
+    "metadata": { "type": "object", "additionalProperties": true },
+    "provenance": { "type": "object", "additionalProperties": true },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "startedAt": { "type": "string", "format": "date-time" },
+    "endedAt": { "type": "string", "format": "date-time" }
+  },
+  "additionalProperties": false
+}

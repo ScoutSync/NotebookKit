@@ -1,0 +1,34 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://notebookkit.dev/schemas/dataset.schema.json",
+  "title": "Dataset",
+  "type": "object",
+  "required": ["id", "columns", "rows", "metadata", "provenance"],
+  "properties": {
+    "id": { "type": "string" },
+    "title": { "type": "string" },
+    "columns": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "name", "dataType"],
+        "properties": {
+          "id": { "type": "string" },
+          "name": { "type": "string" },
+          "dataType": { "enum": ["string", "number", "boolean", "datetime", "json"] },
+          "nullable": { "type": "boolean" },
+          "metadata": { "type": "object", "additionalProperties": true }
+        },
+        "additionalProperties": false
+      }
+    },
+    "rows": {
+      "type": "array",
+      "items": { "type": "object", "additionalProperties": true }
+    },
+    "schema": { "type": "object", "additionalProperties": true },
+    "metadata": { "type": "object", "additionalProperties": true },
+    "provenance": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}

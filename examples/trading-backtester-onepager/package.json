@@ -1,0 +1,32 @@
+{
+  "name": "@notebook/examples-trading-backtester-onepager",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite --port 5175",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --no-error-on-unmatched-pattern \"src/**/*.ts\" \"src/**/*.tsx\" \"tests/**/*.ts\" \"scripts/**/*.ts\"",
+    "test": "vitest run",
+    "test:coverage": "vitest run --coverage",
+    "openai:check": "node --import tsx scripts/check-openai-env.ts"
+  },
+  "dependencies": {
+    "@notebook/core": "workspace:*",
+    "@notebook/jupyter": "workspace:*",
+    "@notebook/react": "workspace:*",
+    "@notebook/zeppelin": "workspace:*",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1",
+    "recharts": "^3.9.2"
+  },
+  "devDependencies": {
+    "@vitejs/plugin-react": "^5.0.0",
+    "tsx": "^4.20.3",
+    "typescript": "^5.8.3",
+    "vite": "^7.0.5",
+    "vitest": "^3.2.4"
+  }
+}

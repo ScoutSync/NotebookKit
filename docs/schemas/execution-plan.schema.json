@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://notebookkit.dev/schemas/execution-plan.schema.json",
+  "title": "ExecutionPlan",
+  "type": "object",
+  "required": [
+    "id",
+    "notebookId",
+    "cellId",
+    "prompt",
+    "hash",
+    "createdAt",
+    "status",
+    "expectedDatasetIds",
+    "intendedArtifacts",
+    "steps",
+    "metadata"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "notebookId": { "type": "string" },
+    "cellId": { "type": "string" },
+    "prompt": { "type": "string" },
+    "hash": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "status": { "enum": ["draft", "pending_approval", "approved", "rejected"] },
+    "expectedDatasetIds": { "type": "array", "items": { "type": "string" } },
+    "intendedArtifacts": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "type", "title"],
+        "properties": {
+          "id": { "type": "string" },
+          "type": { "type": "string" },
+          "title": { "type": "string" },
+          "description": { "type": "string" }
+        },
+        "additionalProperties": false
+      }
+    },
+    "steps": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["id", "hash", "toolId", "title", "input", "expectedDatasetIds", "expectedArtifactTypes"],
+        "properties": {
+          "id": { "type": "string" },
+          "hash": { "type": "string" },
+          "toolId": { "type": "string" },
+          "title": { "type": "string" },
+          "input": { "type": "object", "additionalProperties": true },
+          "expectedDatasetIds": { "type": "array", "items": { "type": "string" } },
+          "expectedArtifactTypes": { "type": "array", "items": { "type": "string" } }
+        },
+        "additionalProperties": false
+      }
+    },
+    "metadata": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}

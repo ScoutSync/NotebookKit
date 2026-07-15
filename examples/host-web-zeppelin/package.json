@@ -1,0 +1,32 @@
+{
+  "name": "@notebook/examples-host-web-zeppelin",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint --no-error-on-unmatched-pattern \"src/**/*.ts\" \"src/**/*.tsx\" \"tests/**/*.ts\"",
+    "test": "vitest run --passWithNoTests --exclude tests/smoke.spec.ts",
+    "test:coverage": "vitest run --passWithNoTests --exclude tests/smoke.spec.ts --coverage",
+    "test:smoke": "playwright test"
+  },
+  "dependencies": {
+    "@notebook/core": "workspace:*",
+    "@notebook/examples-shared": "workspace:*",
+    "@notebook/jupyter": "workspace:*",
+    "@notebook/react": "workspace:*",
+    "@notebook/zeppelin": "workspace:*",
+    "react": "^19.1.1",
+    "react-dom": "^19.1.1"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.55.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.8.3",
+    "vite": "^7.0.5",
+    "vitest": "^3.2.4"
+  }
+}

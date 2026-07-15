@@ -1,0 +1,35 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://notebookkit.dev/schemas/semantic-document.schema.json",
+  "title": "SemanticDocument",
+  "type": "object",
+  "required": [
+    "id",
+    "version",
+    "title",
+    "createdAt",
+    "entities",
+    "relationships",
+    "metrics",
+    "dimensions",
+    "terminology",
+    "apis",
+    "businessRules",
+    "metadata"
+  ],
+  "properties": {
+    "id": { "type": "string" },
+    "version": { "type": "string" },
+    "title": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "entities": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "relationships": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "metrics": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "dimensions": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "terminology": { "type": "object", "additionalProperties": { "type": "string" } },
+    "apis": { "type": "array", "items": { "type": "object", "additionalProperties": true } },
+    "businessRules": { "type": "array", "items": { "type": "string" } },
+    "metadata": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}

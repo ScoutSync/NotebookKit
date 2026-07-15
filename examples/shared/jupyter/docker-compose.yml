@@ -1,0 +1,21 @@
+services:
+  jupyter:
+    image: quay.io/jupyter/base-notebook:python-3.11
+    container_name: notebookkit-jupyter
+    ports:
+      - "8888:8888"
+    environment:
+      - JUPYTER_TOKEN=notebookkit
+      - JUPYTER_ENABLE_LAB=yes
+    command:
+      - start-notebook.sh
+      - --ServerApp.token=notebookkit
+      - --ServerApp.ip=0.0.0.0
+      - --ServerApp.port=8888
+      - --ServerApp.allow_origin=*
+      - --ServerApp.disable_check_xsrf=True
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8888/api?token=notebookkit"]
+      interval: 10s
+      timeout: 5s
+      retries: 30

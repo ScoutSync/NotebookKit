@@ -1,0 +1,121 @@
+:root {
+  font-family: "IBM Plex Sans", "Helvetica Neue", sans-serif;
+  color: #102a43;
+  background: linear-gradient(160deg, #f7f8fb 0%, #ecf2f9 100%);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+button {
+  border: 1px solid #bcccdc;
+  background: #ffffff;
+  border-radius: 8px;
+  padding: 0.45rem 0.8rem;
+  cursor: pointer;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+input,
+select,
+textarea {
+  border: 1px solid #bcccdc;
+  border-radius: 8px;
+  padding: 0.45rem 0.6rem;
+  font-family: inherit;
+}
+
+textarea {
+  width: 100%;
+  min-height: 120px;
+}
+
+.app-shell {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 1.5rem;
+}
+
+.app-header {
+  margin-bottom: 1rem;
+}
+
+.workspace-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 1rem;
+}
+
+.panel {
+  background: #ffffff;
+  border: 1px solid #d9e2ec;
+  border-radius: 12px;
+  padding: 1rem;
+  box-shadow: 0 6px 26px rgba(16, 42, 67, 0.06);
+}
+
+.panel h2 {
+  margin-top: 0;
+}
+
+.inline-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  margin: 0.6rem 0;
+}
+
+.inline-row {
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+  margin: 0.5rem 0;
+}
+
+.inline-row label {
+  min-width: 120px;
+}
+
+.status-line {
+  margin-top: 0.8rem;
+  font-size: 0.9rem;
+  min-height: 1.2rem;
+}
+
+.status-line.ok {
+  color: #166534;
+}
+
+.status-line.error {
+  color: #9f1239;
+}
+
+.status-line.neutral {
+  color: #334155;
+}
+
+ol,
+ul {
+  margin: 0.5rem 0;
+  padding-left: 1.2rem;
+}
+
+code {
+  font-family: "IBM Plex Mono", "SF Mono", monospace;
+}
+
+@media (max-width: 1024px) {
+  .workspace-grid {
+    grid-template-columns: 1fr;
+  }
+}

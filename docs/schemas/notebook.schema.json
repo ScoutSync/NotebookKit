@@ -1,0 +1,117 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://notebookkit.dev/schemas/notebook.schema.json",
+  "title": "NotebookSnapshot",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "notebook",
+    "cells",
+    "executionPlans",
+    "datasets",
+    "artifacts",
+    "results",
+    "dashboards",
+    "templates",
+    "approvals"
+  ],
+  "properties": {
+    "schemaVersion": {
+      "type": "string",
+      "const": "2.0.0"
+    },
+    "notebook": {
+      "type": "object",
+      "required": [
+        "id",
+        "workspaceId",
+        "title",
+        "metadata",
+        "cellOrder",
+        "semanticDocumentIds",
+        "revision",
+        "createdAt",
+        "updatedAt"
+      ],
+      "properties": {
+        "id": { "type": "string" },
+        "workspaceId": { "type": "string" },
+        "title": { "type": "string" },
+        "metadata": { "type": "object", "additionalProperties": true },
+        "cellOrder": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "semanticDocumentIds": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "revision": { "type": "integer", "minimum": 0 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "additionalProperties": false
+    },
+    "cells": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "required": ["id", "kind", "prompt", "metadata"],
+        "properties": {
+          "id": { "type": "string" },
+          "kind": { "enum": ["agent", "task", "custom"] },
+          "prompt": { "type": "string" },
+          "metadata": { "type": "object", "additionalProperties": true },
+          "execution": { "type": "object", "additionalProperties": true }
+        },
+        "additionalProperties": false
+      }
+    },
+    "executionPlans": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "./execution-plan.schema.json"
+      }
+    },
+    "datasets": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "./dataset.schema.json"
+      }
+    },
+    "artifacts": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "./artifact.schema.json"
+      }
+    },
+    "results": {
+      "type": "object",
+      "additionalProperties": {
+        "$ref": "./result.schema.json"
+      }
+    },
+    "dashboards": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "templates": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    },
+    "approvals": {
+      "type": "object",
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": true
+      }
+    }
+  },
+  "additionalProperties": false
+}

@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "2.0.0",
+  "generatedAt": "2026-07-08T00:00:00.000Z",
+  "plugins": [
+    {
+      "id": "com.notebookkit.sql.tool",
+      "name": "SQL Tool",
+      "version": "0.2.0",
+      "publisher": "NotebookKit Community",
+      "capabilities": ["tool.register"],
+      "permissions": ["tool.invoke", "dataset.write", "artifact.write"],
+      "trustTier": "signed-third-party",
+      "homepage": "https://example.com/sql-tool"
+    },
+    {
+      "id": "com.notebookkit.plot.renderer",
+      "name": "Plot Renderer",
+      "version": "0.2.0",
+      "publisher": "NotebookKit Community",
+      "capabilities": ["renderer.register"],
+      "permissions": ["artifact.read"],
+      "trustTier": "signed-third-party",
+      "homepage": "https://example.com/plot-renderer"
+    },
+    {
+      "id": "com.notebookkit.csv.export",
+      "name": "CSV Exporter",
+      "version": "0.2.0",
+      "publisher": "NotebookKit Community",
+      "capabilities": ["export.provider.register"],
+      "permissions": ["export.run"],
+      "trustTier": "signed-third-party",
+      "homepage": "https://example.com/csv-export"
+    }
+  ]
+}

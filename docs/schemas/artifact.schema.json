@@ -1,0 +1,57 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://notebookkit.dev/schemas/artifact.schema.json",
+  "title": "Artifact",
+  "type": "object",
+  "required": ["id", "type", "title", "createdAt", "metadata", "provenance", "permissions", "payload"],
+  "properties": {
+    "id": { "type": "string" },
+    "type": {
+      "enum": [
+        "markdown",
+        "table",
+        "chart",
+        "kpi",
+        "json",
+        "file",
+        "image",
+        "mermaid",
+        "dataset",
+        "spreadsheet",
+        "dashboardWidget",
+        "report"
+      ]
+    },
+    "title": { "type": "string" },
+    "description": { "type": "string" },
+    "createdAt": { "type": "string", "format": "date-time" },
+    "metadata": { "type": "object", "additionalProperties": true },
+    "provenance": {
+      "type": "object",
+      "required": ["source", "sourceId", "timestamp"],
+      "properties": {
+        "source": { "enum": ["planner", "tool", "renderer", "exporter", "user", "system"] },
+        "sourceId": { "type": "string" },
+        "runId": { "type": "string" },
+        "stepId": { "type": "string" },
+        "timestamp": { "type": "string", "format": "date-time" },
+        "metadata": { "type": "object", "additionalProperties": true }
+      },
+      "additionalProperties": false
+    },
+    "permissions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["principal", "level"],
+        "properties": {
+          "principal": { "type": "string" },
+          "level": { "enum": ["owner", "editor", "viewer"] }
+        },
+        "additionalProperties": false
+      }
+    },
+    "payload": { "type": "object", "additionalProperties": true }
+  },
+  "additionalProperties": false
+}

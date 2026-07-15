@@ -1,0 +1,22 @@
+{
+  "plugins": [
+    {
+      "id": "com.notebookkit.sql.tool",
+      "name": "SQL Tool",
+      "version": "0.2.0",
+      "publisher": "NotebookKit Community",
+      "capabilities": ["tool.register"],
+      "permissions": ["tool.invoke", "dataset.write", "artifact.write"],
+      "trustTier": "signed-third-party"
+    },
+    {
+      "id": "com.notebookkit.plot.renderer",
+      "name": "Plot Renderer",
+      "version": "0.2.0",
+      "publisher": "NotebookKit Community",
+      "capabilities": ["renderer.register"],
+      "permissions": ["artifact.read"],
+      "trustTier": "signed-third-party"
+    }
+  ]
+}
