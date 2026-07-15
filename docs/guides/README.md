@@ -6,3 +6,5 @@
 - `contributor-onboarding.md`: first-day contributor checklist.
 - `zeppelin-production-runbook.md`: production readiness, live validation, and rollback guidance.
 - `jupyter-production-runbook.md`: production readiness for Jupyter tool plugin deployments.
+- `server-runtime-reference.md`: server embedding lifecycle, tenancy, cache boundaries, and audit hooks.
+- `persistence-adapter-cookbook.md`: KV/relational/object-store adapter implementation templates.

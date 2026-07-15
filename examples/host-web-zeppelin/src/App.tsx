@@ -1,4 +1,12 @@
-import { selectors, type ExportFormat, type EventEnvelope, type ResultComparison } from "@notebook/core";
+import {
+  selectors,
+  type DashboardWidgetModel,
+  type DashboardWidgetType,
+  type ExportFormat,
+  type EventEnvelope,
+  type ResultComparison,
+  type WidgetRefreshPolicy
+} from "@notebook/core";
 import {
   AgentCell,
   ApprovalWorkflowPanel,
@@ -40,6 +48,90 @@ const exportFormats: ExportFormat[] = [
   "notion",
   "airtable"
 ];
+
+const widgetTypes: DashboardWidgetType[] = [
+  "kpiStatCard",
+  "sparklineTrend",
+  "sourceFreshnessBadge",
+  "runStatusTimeline",
+  "dataQualityScore",
+  "anomalyAlert",
+  "transferTracker",
+  "connectorHealthPanel",
+  "artifactReference"
+];
+
+const widgetRefreshPolicies: WidgetRefreshPolicy[] = ["manual", "hourly", "daily"];
+
+function formatRelativeAge(isoTimestamp: string | undefined): string {
+  if (!isoTimestamp) {
+    return "never";
+  }
+
+  const value = Date.parse(isoTimestamp);
+  if (Number.isNaN(value)) {
+    return "unknown";
+  }
+
+  const minutes = Math.max(0, Math.floor((Date.now() - value) / 60000));
+  if (minutes < 60) {
+    return `${minutes}m ago`;
+  }
+
+  const hours = Math.floor(minutes / 60);
+  if (hours < 24) {
+    return `${hours}h ago`;
+  }
+
+  return `${Math.floor(hours / 24)}d ago`;
+}
+
+function renderWidgetInsights(widget: DashboardWidgetModel) {
+  if (widget.widgetType === "kpiStatCard") {
+    const metric = widget.metadata.metric as
+      | { label?: string; value?: string | number; delta?: number; comparisonWindow?: string }
+      | undefined;
+    if (!metric) {
+      return null;
+    }
+
+    return (
+      <p className="widget-detail">
+        {`metric=${metric.label ?? "n/a"} value=${String(metric.value ?? "n/a")} delta=${String(metric.delta ?? "n/a")} window=${metric.comparisonWindow ?? "n/a"}`}
+      </p>
+    );
+  }
+
+  if (widget.widgetType === "sparklineTrend") {
+    const sparkline = widget.metadata.sparkline as { datasetId?: string; yField?: string } | undefined;
+    if (!sparkline) {
+      return null;
+    }
+
+    return <p className="widget-detail">{`sparkline=${sparkline.datasetId ?? "n/a"}:${sparkline.yField ?? "n/a"}`}</p>;
+  }
+
+  if (widget.widgetType === "runStatusTimeline") {
+    const timeline = widget.metadata.runStatusTimeline as
+      | Array<{ stage?: string; status?: string; at?: string }>
+      | undefined;
+    if (!timeline || timeline.length === 0) {
+      return null;
+    }
+
+    return (
+      <ol className="widget-timeline">
+        {timeline.map((entry, index) => (
+          <li key={`${widget.id}-${entry.stage ?? "stage"}-${index}`}>
+            {`${entry.stage ?? "stage"}:${entry.status ?? "unknown"} @ ${entry.at ?? "n/a"}`}
+          </li>
+        ))}
+      </ol>
+    );
+  }
+
+  return null;
+}
 
 export function HostWebApp() {
   const config = useMemo(readHostWebEnv, []);
@@ -93,6 +185,8 @@ function HostWorkbench(props: { workspaceId: string; notebookId: string }) {
   const { runtime } = useNotebook();
 
   const [exportFormat, setExportFormat] = useState<ExportFormat>("json");
+  const [widgetType, setWidgetType] = useState<DashboardWidgetType>("kpiStatCard");
+  const [widgetRefreshPolicy, setWidgetRefreshPolicy] = useState<WidgetRefreshPolicy>("hourly");
   const [templateId, setTemplateId] = useState("template-sales-v1");
   const [cloneNotebookId, setCloneNotebookId] = useState("notebookkit-sample-clone");
   const [statusMessage, setStatusMessage] = useState("Ready");
@@ -188,7 +282,21 @@ function HostWorkbench(props: { workspaceId: string; notebookId: string }) {
         notebookId: props.notebookId,
         cellId: firstCell.id,
         artifactId: artifact.id,
-        cron: "*/5 * * * *"
+        widgetType,
+        refreshPolicy: widgetRefreshPolicy
+      },
+      metadata: {
+        principalId: "host-user",
+        principalCapabilities: [
+          "widget:kpi",
+          "widget:sparkline",
+          "widget:freshness",
+          "widget:timeline",
+          "widget:quality",
+          "widget:anomaly",
+          "widget:transfer",
+          "widget:health"
+        ]
       }
     });
 
@@ -197,7 +305,7 @@ function HostWorkbench(props: { workspaceId: string; notebookId: string }) {
       return;
     }
 
-    setStatus("Pinned artifact to dashboard with schedule */5 * * * *.", "ok");
+    setStatus(`Pinned artifact as ${widgetType} (${widgetRefreshPolicy}).`, "ok");
   };
 
   const refreshFirstWidget = async () => {
@@ -380,6 +488,33 @@ function HostWorkbench(props: { workspaceId: string; notebookId: string }) {
           </button>
         </div>
 
+        <div className="inline-row">
+          <label htmlFor="widget-type">Widget type</label>
+          <select
+            id="widget-type"
+            value={widgetType}
+            onChange={(event) => setWidgetType(event.target.value as DashboardWidgetType)}
+          >
+            {widgetTypes.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+          <label htmlFor="widget-refresh-policy">Refresh</label>
+          <select
+            id="widget-refresh-policy"
+            value={widgetRefreshPolicy}
+            onChange={(event) => setWidgetRefreshPolicy(event.target.value as WidgetRefreshPolicy)}
+          >
+            {widgetRefreshPolicies.map((value) => (
+              <option key={value} value={value}>
+                {value}
+              </option>
+            ))}
+          </select>
+        </div>
+
         <div className="inline-actions">
           <button type="button" onClick={() => void saveNotebook()}>
             Save Notebook
@@ -448,11 +583,20 @@ function HostWorkbench(props: { workspaceId: string; notebookId: string }) {
         <h2>Dashboard Widgets</h2>
         <p>{`Dashboard ID: ${dashboard?.id ?? "not created"}`}</p>
         {dashboardWidgets.length === 0 ? <p>No widgets pinned.</p> : null}
-        <ul>
+        <div className="widget-list">
           {dashboardWidgets.map((widget) => (
-            <li key={widget.id}>{`${widget.id} -> artifact=${widget.sourceArtifactId} schedule=${widget.cronSchedule ?? "none"}`}</li>
+            <article key={widget.id} className="widget-card">
+              <p>{`${widget.id}`}</p>
+              <p>{`type=${widget.widgetType}`}</p>
+              <p>{`artifact=${widget.sourceArtifactId}`}</p>
+              <p>{`refresh=${widget.refresh?.policy ?? "manual"} cron=${widget.refresh?.cron ?? widget.cronSchedule ?? "none"}`}</p>
+              <p>{`freshness=${formatRelativeAge(widget.refresh?.lastRefreshedAt ?? widget.createdAt)} staleThreshold=${widget.refresh?.staleAfterMinutes ?? "n/a"}m`}</p>
+              <p>{`source=${widget.dataSource?.sourceType ?? "artifact"}:${widget.dataSource?.sourceId ?? widget.sourceArtifactId} readOnly=${String(widget.dataSource?.readOnly ?? true)}`}</p>
+              <p>{`pinnedBy=${widget.provenance?.pinnedBy ?? "unknown"} pinnedAt=${widget.provenance?.pinnedAt ?? widget.createdAt}`}</p>
+              {renderWidgetInsights(widget)}
+            </article>
           ))}
-        </ul>
+        </div>
       </section>
 
       <section className="panel" aria-label="comparison-panel">

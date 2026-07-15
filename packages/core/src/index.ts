@@ -15,3 +15,4 @@ export * from "./benchmarks";
 export * from "./command-discovery";
 export * from "./collaboration";
 export * from "./diagnostics";
+export * from "./connector-policy";

@@ -86,6 +86,35 @@ textarea {
   min-width: 120px;
 }
 
+.widget-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 0.65rem;
+}
+
+.widget-card {
+  border: 1px solid #d9e2ec;
+  border-radius: 10px;
+  padding: 0.7rem;
+  background: #f8fbff;
+}
+
+.widget-card p {
+  margin: 0.2rem 0;
+  font-size: 0.88rem;
+}
+
+.widget-detail {
+  color: #1e293b;
+  font-weight: 500;
+}
+
+.widget-timeline {
+  margin: 0.35rem 0 0;
+  padding-left: 1rem;
+  font-size: 0.82rem;
+}
+
 .status-line {
   margin-top: 0.8rem;
   font-size: 0.9rem;

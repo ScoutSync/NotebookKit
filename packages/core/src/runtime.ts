@@ -1,3 +1,5 @@
+import { createNotebookKitError } from "@notebook/common";
+
 import { createCommandBus } from "./command-bus";
 import {
   createBuiltInExportProviders,
@@ -5,6 +7,7 @@ import {
   createInProcessScheduler,
   createMarkdownEchoTool
 } from "./builtins";
+import { normalizeReadOnlyConnectorPolicy } from "./connector-policy";
 import { createEventBus } from "./event-bus";
 import { createCoreCommandHandlers } from "./handlers";
 import { createDeterministicExecutor, createDeterministicPlanner } from "./planner";
@@ -18,10 +21,13 @@ import {
 } from "./registries";
 import { createNotebookStore } from "./store";
 import type {
+  Command,
   CommandMiddleware,
   CreateNotebookKitOptions,
   NotebookKitRuntime,
+  NotebookRuntimeHooks,
   NotebookPolicy,
+  ReadOnlyConnectorPolicy,
   SchedulerPlugin
 } from "./types";
 
@@ -54,6 +60,91 @@ function normalizePolicy(policy: NotebookPolicy | undefined): NotebookPolicy {
   };
 }
 
+function normalizeHooks(hooks: NotebookRuntimeHooks | undefined): NotebookRuntimeHooks {
+  return hooks ?? {};
+}
+
+function normalizeConnectorPolicy(policy: ReadOnlyConnectorPolicy | undefined): Required<ReadOnlyConnectorPolicy> {
+  return normalizeReadOnlyConnectorPolicy(policy);
+}
+
+function principalIdFromCommand(command: Command): string {
+  const value = command.metadata?.principalId;
+  if (typeof value === "string" && value.trim().length > 0) {
+    return value.trim();
+  }
+  return command.source === "system" ? "runtime" : command.id;
+}
+
+function principalCapabilitiesFromCommand(command: Command): string[] {
+  const maybeCapabilities = command.metadata?.principalCapabilities;
+  if (!Array.isArray(maybeCapabilities)) {
+    return [];
+  }
+
+  return Array.from(
+    new Set(
+      maybeCapabilities
+        .filter((entry): entry is string => typeof entry === "string")
+        .map((entry) => entry.trim())
+        .filter(Boolean)
+    )
+  );
+}
+
+function buildHookMiddleware(hooks: NotebookRuntimeHooks | undefined): CommandMiddleware[] {
+  if (!hooks) {
+    return [];
+  }
+
+  return [
+    async (command, _ctx, next) => {
+      const principalId = principalIdFromCommand(command);
+      const principalCapabilities = principalCapabilitiesFromCommand(command);
+
+      if (hooks.beforeCommand) {
+        const decision = await hooks.beforeCommand(command, principalCapabilities);
+        if (decision && typeof decision === "object" && "allow" in decision && decision.allow === false) {
+          const code = decision.code ?? "COMMAND_BLOCKED";
+          const message = decision.message ?? `Command ${command.type} blocked by runtime hook`;
+
+          hooks.onAuditEvent?.({
+            action: "command.blocked",
+            commandType: command.type,
+            notebookId: command.notebookId,
+            principalId,
+            timestamp: new Date().toISOString(),
+            metadata: {
+              code,
+              message
+            }
+          });
+
+          return {
+            ok: false,
+            error: createNotebookKitError(code, message)
+          };
+        }
+      }
+
+      const result = await next();
+      hooks.onAuditEvent?.({
+        action: result.ok ? "command.executed" : "command.failed",
+        commandType: command.type,
+        notebookId: command.notebookId,
+        principalId,
+        timestamp: new Date().toISOString(),
+        metadata: {
+          ok: result.ok,
+          errorCode: result.error?.code
+        }
+      });
+
+      return result;
+    }
+  ];
+}
+
 export function createNotebookKit(options: CreateNotebookKitOptions): NotebookKitRuntime {
   const store = createNotebookStore();
   const eventBus = createEventBus();
@@ -77,6 +168,8 @@ export function createNotebookKit(options: CreateNotebookKitOptions): NotebookKi
   const executor = options.executor ?? createDeterministicExecutor();
 
   const policy = normalizePolicy(options.policy);
+  const connectorPolicy = normalizeConnectorPolicy(options.connectorPolicy);
+  const hooks = normalizeHooks(options.hooks);
 
   const runtime: NotebookKitRuntime = {
     commandBus: undefined as unknown as NotebookKitRuntime["commandBus"],
@@ -92,6 +185,8 @@ export function createNotebookKit(options: CreateNotebookKitOptions): NotebookKi
     executor,
     persistenceAdapter: options.persistenceAdapter,
     policy,
+    connectorPolicy,
+    hooks,
     dispose: () => {
       return;
     }
@@ -105,7 +200,7 @@ export function createNotebookKit(options: CreateNotebookKitOptions): NotebookKi
     eventBus,
     store,
     handlers: createCoreCommandHandlers(),
-    middleware: [...buildTelemetryMiddleware(options.telemetry)],
+    middleware: [...buildHookMiddleware(hooks), ...buildTelemetryMiddleware(options.telemetry)],
     runtime
   });
 

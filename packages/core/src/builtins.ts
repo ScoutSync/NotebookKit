@@ -392,6 +392,8 @@ export function createDashboardWidgetArtifact(input: {
   widgetId: string;
   sourceArtifactId: string;
   schedule?: string;
+  widgetType?: DashboardWidgetArtifact["payload"]["widgetType"];
+  refreshPolicy?: DashboardWidgetArtifact["payload"]["refreshPolicy"];
   title: string;
 }): DashboardWidgetArtifact {
   return {
@@ -411,7 +413,9 @@ export function createDashboardWidgetArtifact(input: {
       widgetId: input.widgetId,
       dashboardId: input.dashboardId,
       sourceArtifactId: input.sourceArtifactId,
-      schedule: input.schedule
+      schedule: input.schedule,
+      widgetType: input.widgetType,
+      refreshPolicy: input.refreshPolicy
     }
   };
 }

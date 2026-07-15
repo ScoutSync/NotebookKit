@@ -1,6 +1,7 @@
 import { createNotebookKitError } from "@notebook/common";
 
 import { createDashboardWidgetArtifact } from "./builtins";
+import { validatePlanReadOnlyConnectors } from "./connector-policy";
 import { selectors } from "./store";
 import type {
   ApprovalDecision,
@@ -9,9 +10,16 @@ import type {
   CommandHandler,
   CommandResult,
   DashboardModel,
+  DashboardWidgetModel,
+  DashboardWidgetType,
   ExecutionPlan,
   NotebookModel,
+  NotebookRuntimeState,
+  NotebookPrincipal,
+  SemanticDocument,
+  ResolveSemanticContextResult,
   ResultRecord,
+  WidgetRefreshPolicy,
   TaskCellModel
 } from "./types";
 import { deterministicHash, isoNow } from "./utils";
@@ -112,6 +120,257 @@ function withCellMetadata(artifacts: Artifact[], notebookId: string, cellId: str
       planId
     }
   }));
+}
+
+function readCommandPrincipal(command: Command, fallbackId: string): NotebookPrincipal {
+  const metadata = command.metadata ?? {};
+  const principalId =
+    typeof metadata.principalId === "string" && metadata.principalId.trim().length > 0
+      ? metadata.principalId.trim()
+      : fallbackId;
+  const principalCapabilities = Array.isArray(metadata.principalCapabilities)
+    ? Array.from(
+        new Set(
+          metadata.principalCapabilities
+            .filter((entry): entry is string => typeof entry === "string")
+            .map((entry) => entry.trim())
+            .filter(Boolean)
+        )
+      )
+    : [];
+  const principalMetadata =
+    metadata.principalMetadata && typeof metadata.principalMetadata === "object"
+      ? (metadata.principalMetadata as Record<string, unknown>)
+      : {};
+
+  return {
+    id: principalId,
+    capabilities: principalCapabilities,
+    metadata: principalMetadata
+  };
+}
+
+function normalizeSemanticContextResult(
+  input: ResolveSemanticContextResult | SemanticDocument[] | undefined
+): ResolveSemanticContextResult {
+  if (!input) {
+    return {};
+  }
+
+  if (Array.isArray(input)) {
+    return {
+      semanticDocuments: [...input]
+    };
+  }
+
+  return input;
+}
+
+function dedupeSemanticDocuments(
+  documents: NonNullable<ResolveSemanticContextResult["semanticDocuments"]>
+): NonNullable<ResolveSemanticContextResult["semanticDocuments"]> {
+  const byId = new Map<string, (typeof documents)[number]>();
+  documents.forEach((document) => {
+    byId.set(document.id, document);
+  });
+  return Array.from(byId.values());
+}
+
+function inferWidgetTypeFromArtifact(
+  artifact: Artifact,
+  requestedType?: DashboardWidgetType
+): DashboardWidgetType {
+  if (requestedType) {
+    return requestedType;
+  }
+
+  if (artifact.type === "kpi") {
+    return "kpiStatCard";
+  }
+
+  if (artifact.type === "chart") {
+    return artifact.payload.chartType === "line" || artifact.payload.chartType === "area"
+      ? "sparklineTrend"
+      : "artifactReference";
+  }
+
+  return "artifactReference";
+}
+
+function defaultStaleAfterMinutes(policy: WidgetRefreshPolicy): number {
+  switch (policy) {
+    case "hourly":
+      return 90;
+    case "daily":
+      return 1560;
+    default:
+      return 1440;
+  }
+}
+
+function resolveRefreshConfig(input: {
+  refreshPolicy?: WidgetRefreshPolicy;
+  cron?: string;
+  staleAfterMinutes?: number;
+}) {
+  const policy: WidgetRefreshPolicy = input.refreshPolicy ?? (input.cron ? "hourly" : "manual");
+
+  let cron = input.cron;
+  if (!cron && policy === "hourly") {
+    cron = "0 * * * *";
+  }
+  if (!cron && policy === "daily") {
+    cron = "0 0 * * *";
+  }
+  if (policy === "manual") {
+    cron = undefined;
+  }
+
+  return {
+    policy,
+    cron,
+    staleAfterMinutes: input.staleAfterMinutes ?? defaultStaleAfterMinutes(policy)
+  };
+}
+
+function buildRunStatusTimeline(state: NotebookRuntimeState, planId: string, sourceResultId?: string) {
+  const timeline: Array<Record<string, unknown>> = [];
+  const plan = state.executionPlans[planId];
+  if (plan) {
+    timeline.push({
+      stage: "plan",
+      status: plan.status,
+      at: plan.createdAt
+    });
+  }
+
+  const approval = Object.values(state.approvals).find((entry: ApprovalDecision) => entry.planId === planId);
+  if (approval) {
+    timeline.push({
+      stage: "approval",
+      status: approval.state,
+      at: approval.decidedAt ?? approval.requestedAt
+    });
+  }
+
+  if (sourceResultId) {
+    const result = state.results[sourceResultId];
+    if (result) {
+      timeline.push({
+        stage: "execution",
+        status: result.status,
+        at: result.startedAt
+      });
+      timeline.push({
+        stage: "completion",
+        status: result.status,
+        at: result.endedAt
+      });
+    }
+  }
+
+  return timeline;
+}
+
+function buildWidgetMetadata(input: {
+  artifact: Artifact;
+  widgetType: DashboardWidgetType;
+  refreshPolicy: WidgetRefreshPolicy;
+  staleAfterMinutes: number;
+  runStatusTimeline: Array<Record<string, unknown>>;
+}) {
+  const { artifact, widgetType } = input;
+  const baseMetadata: Record<string, unknown> = {
+    immutableProvenance: true,
+    readOnlySource: true,
+    refreshPolicy: input.refreshPolicy,
+    staleAfterMinutes: input.staleAfterMinutes,
+    runStatusTimeline: input.runStatusTimeline
+  };
+
+  if (widgetType === "kpiStatCard" && artifact.type === "kpi") {
+    const value = typeof artifact.payload.value === "number" ? artifact.payload.value : Number.NaN;
+    const comparison =
+      typeof artifact.payload.comparisonValue === "number"
+        ? artifact.payload.comparisonValue
+        : Number(artifact.payload.comparisonValue ?? Number.NaN);
+    const delta =
+      Number.isFinite(value) && Number.isFinite(comparison) ? Number((value - comparison).toFixed(2)) : undefined;
+
+    return {
+      ...baseMetadata,
+      metric: {
+        label: artifact.payload.label,
+        value: artifact.payload.value,
+        unit: artifact.payload.unit,
+        comparisonValue: artifact.payload.comparisonValue,
+        delta,
+        comparisonWindow:
+          typeof artifact.metadata.comparisonWindow === "string"
+            ? artifact.metadata.comparisonWindow
+            : "current vs prior window"
+      }
+    };
+  }
+
+  if (widgetType === "sparklineTrend" && artifact.type === "chart") {
+    return {
+      ...baseMetadata,
+      sparkline: {
+        datasetId: artifact.payload.datasetId,
+        xField: artifact.payload.xField,
+        yField: artifact.payload.yFields[0] ?? "",
+        chartType: artifact.payload.chartType
+      }
+    };
+  }
+
+  if (widgetType === "sourceFreshnessBadge") {
+    return {
+      ...baseMetadata,
+      freshness: {
+        refreshedAt: artifact.createdAt
+      }
+    };
+  }
+
+  return baseMetadata;
+}
+
+function normalizeWidgetModel(widget: DashboardWidgetModel): DashboardWidgetModel {
+  const refresh =
+    widget.refresh ??
+    resolveRefreshConfig({
+      cron: widget.cronSchedule
+    });
+
+  return {
+    ...widget,
+    widgetType: widget.widgetType ?? "artifactReference",
+    refresh: {
+      policy: refresh.policy,
+      cron: refresh.cron,
+      staleAfterMinutes: refresh.staleAfterMinutes,
+      lastRefreshedAt: widget.refresh?.lastRefreshedAt
+    },
+    dataSource: widget.dataSource ?? {
+      sourceId: widget.sourceArtifactId,
+      sourceType: "artifact",
+      readOnly: true,
+      metadata: {}
+    },
+    provenance: widget.provenance ?? {
+      pinnedAt: widget.createdAt,
+      pinnedBy: "unknown",
+      sourceArtifactId: widget.sourceArtifactId,
+      sourceArtifactProvenance: {
+        source: "system",
+        sourceId: "dashboard.legacy",
+        timestamp: widget.createdAt
+      }
+    },
+    cronSchedule: refresh.cron ?? widget.cronSchedule
+  };
 }
 
 function ensurePlanIsRunnable(
@@ -381,11 +640,28 @@ export function createCoreCommandHandlers(): CommandHandler[] {
         return fail("CELL_NOT_FOUND", `Cell ${payload.cellId} not found`);
       }
 
-      const semanticDocuments = await ctx.runtime.semanticProviderRegistry.loadAll({
+      const principal = readCommandPrincipal(
+        command,
+        state.session.userId ?? (command.source === "system" ? "runtime" : "unknown")
+      );
+
+      const semanticContext = normalizeSemanticContextResult(
+        (await ctx.runtime.hooks.resolveSemanticContext?.({
+          workspaceId: payload.workspaceId,
+          notebookId: payload.notebookId,
+          principal
+        })) ?? undefined
+      );
+
+      const providerSemanticDocuments = await ctx.runtime.semanticProviderRegistry.loadAll({
         workspaceId: payload.workspaceId,
         notebookId: payload.notebookId,
         cellId: payload.cellId
       });
+      const semanticDocuments = dedupeSemanticDocuments([
+        ...(semanticContext.semanticDocuments ?? []),
+        ...providerSemanticDocuments
+      ]);
 
       const priorResults = await ctx.runtime.persistenceAdapter.searchResults({
         workspaceId: payload.workspaceId,
@@ -405,6 +681,14 @@ export function createCoreCommandHandlers(): CommandHandler[] {
 
       const plan: ExecutionPlan = {
         ...draftedPlan,
+        metadata: {
+          ...draftedPlan.metadata,
+          principalId: principal.id,
+          semanticContext: {
+            ...(semanticContext.metadata ?? {}),
+            hookDocumentIds: (semanticContext.semanticDocuments ?? []).map((document) => document.id)
+          }
+        },
         status: ctx.runtime.policy.requireApproval === false ? "approved" : "pending_approval"
       };
 
@@ -549,6 +833,17 @@ export function createCoreCommandHandlers(): CommandHandler[] {
       const approvalCheck = ensurePlanIsRunnable(plan, approval, ctx.runtime.policy.requireApproval !== false);
       if (!approvalCheck.ok) {
         return fail(approvalCheck.code, approvalCheck.message);
+      }
+
+      const connectorPolicyCheck = validatePlanReadOnlyConnectors(plan, ctx.runtime.connectorPolicy);
+      if (!connectorPolicyCheck.ok) {
+        const firstViolation = connectorPolicyCheck.violations[0];
+        return fail(
+          "CONNECTOR_POLICY_VIOLATION",
+          firstViolation
+            ? `Step ${firstViolation.stepId} at ${firstViolation.path}: ${firstViolation.message}`
+            : "Read-only connector policy blocked this execution plan"
+        );
       }
 
       const executionId = `exec-${deterministicHash({ planId: plan.id, commandId: command.id }).slice(1, 10)}`;
@@ -697,6 +992,10 @@ export function createCoreCommandHandlers(): CommandHandler[] {
         dashboardId?: string;
         title?: string;
         cron?: string;
+        refreshPolicy?: WidgetRefreshPolicy;
+        staleAfterMinutes?: number;
+        widgetType?: DashboardWidgetType;
+        dataSourceMetadata?: Record<string, unknown>;
       };
 
       const state = ctx.store.getState();
@@ -705,21 +1004,81 @@ export function createCoreCommandHandlers(): CommandHandler[] {
         return fail("ARTIFACT_NOT_FOUND", `Artifact ${payload.artifactId} not found`);
       }
 
+      const sourcePlanId =
+        typeof artifact.metadata.planId === "string" && artifact.metadata.planId.length > 0
+          ? artifact.metadata.planId
+          : selectors.selectLatestExecutionPlanForCell(state, payload.notebookId, payload.cellId)?.id ?? "";
+      if (!sourcePlanId) {
+        return fail("PLAN_REFERENCE_MISSING", `Artifact ${payload.artifactId} is missing metadata.planId`);
+      }
+
+      const sourceResultId =
+        typeof artifact.metadata.executionId === "string" && artifact.metadata.executionId.length > 0
+          ? artifact.metadata.executionId
+          : undefined;
+
+      const principal = readCommandPrincipal(
+        command,
+        state.session.userId ?? (command.source === "system" ? "runtime" : "unknown")
+      );
+      const widgetType = inferWidgetTypeFromArtifact(artifact, payload.widgetType);
+      if (ctx.runtime.hooks.canRenderWidget && !ctx.runtime.hooks.canRenderWidget(widgetType, principal.capabilities)) {
+        return fail("WIDGET_FORBIDDEN", `Principal ${principal.id} cannot render widget type ${widgetType}`);
+      }
+
       const dashboardId = payload.dashboardId ?? `dashboard-${payload.notebookId}`;
       const existingDashboard = state.dashboards[dashboardId];
       const now = isoNow();
+      const refresh = resolveRefreshConfig({
+        refreshPolicy: payload.refreshPolicy,
+        cron: payload.cron,
+        staleAfterMinutes: payload.staleAfterMinutes
+      });
+      const runStatusTimeline = buildRunStatusTimeline(state, sourcePlanId, sourceResultId);
 
       const widgetId = `widget-${deterministicHash({ dashboardId, artifactId: payload.artifactId, now }).slice(1, 10)}`;
-      const widget = {
+      const widget: DashboardWidgetModel = {
         id: widgetId,
+        widgetType,
         title: payload.title ?? artifact.title,
         notebookId: payload.notebookId,
         cellId: payload.cellId,
         sourceArtifactId: payload.artifactId,
-        sourcePlanId: String(artifact.metadata.planId ?? ""),
-        sourceResultId: String(artifact.metadata.executionId ?? ""),
-        cronSchedule: payload.cron,
-        metadata: {},
+        sourcePlanId,
+        sourceResultId,
+        refresh: {
+          policy: refresh.policy,
+          cron: refresh.cron,
+          staleAfterMinutes: refresh.staleAfterMinutes
+        },
+        dataSource: {
+          sourceId: payload.artifactId,
+          sourceType: "artifact",
+          readOnly: true,
+          metadata: {
+            artifactType: artifact.type,
+            ...(payload.dataSourceMetadata ?? {})
+          }
+        },
+        provenance: {
+          pinnedAt: now,
+          pinnedBy: principal.id,
+          sourceArtifactId: payload.artifactId,
+          sourceArtifactProvenance: {
+            ...artifact.provenance,
+            metadata: {
+              ...(artifact.provenance.metadata ?? {})
+            }
+          }
+        },
+        cronSchedule: refresh.cron,
+        metadata: buildWidgetMetadata({
+          artifact,
+          widgetType,
+          refreshPolicy: refresh.policy,
+          staleAfterMinutes: refresh.staleAfterMinutes,
+          runStatusTimeline
+        }),
         createdAt: now,
         updatedAt: now
       };
@@ -758,14 +1117,16 @@ export function createCoreCommandHandlers(): CommandHandler[] {
         dashboardId,
         widgetId,
         sourceArtifactId: payload.artifactId,
-        schedule: payload.cron,
+        schedule: refresh.cron,
+        widgetType,
+        refreshPolicy: refresh.policy,
         title: widget.title
       });
 
-      const scheduled = payload.cron
+      const scheduled = refresh.cron
         ? ctx.runtime.schedulerRegistry.getDefault().schedule({
             id: `schedule-${widgetId}`,
-            cron: payload.cron,
+            cron: refresh.cron,
             task: async () => {
               await ctx.runtime.commandBus.dispatch({
                 id: crypto.randomUUID(),
@@ -840,18 +1201,37 @@ export function createCoreCommandHandlers(): CommandHandler[] {
       if (!dashboard || !widget) {
         return fail("WIDGET_NOT_FOUND", `Dashboard widget ${payload.widgetId} not found`);
       }
+      const normalizedWidget = normalizeWidgetModel(widget);
 
-      const plan = state.executionPlans[widget.sourcePlanId];
+      const plan = state.executionPlans[normalizedWidget.sourcePlanId];
       if (!plan) {
-        return fail("PLAN_NOT_FOUND", `Plan ${widget.sourcePlanId} not found`);
+        return fail("PLAN_NOT_FOUND", `Plan ${normalizedWidget.sourcePlanId} not found`);
       }
 
-      const notebook = state.notebooks[widget.notebookId];
-      const cell = notebook?.cells[widget.cellId];
+      const approval = Object.values(state.approvals).find((entry) => entry.planId === plan.id);
+      const approvalCheck = ensurePlanIsRunnable(plan, approval, ctx.runtime.policy.requireApproval !== false);
+      if (!approvalCheck.ok) {
+        return fail(approvalCheck.code, approvalCheck.message);
+      }
+
+      const connectorPolicyCheck = validatePlanReadOnlyConnectors(plan, ctx.runtime.connectorPolicy);
+      if (!connectorPolicyCheck.ok) {
+        const firstViolation = connectorPolicyCheck.violations[0];
+        return fail(
+          "CONNECTOR_POLICY_VIOLATION",
+          firstViolation
+            ? `Step ${firstViolation.stepId} at ${firstViolation.path}: ${firstViolation.message}`
+            : "Read-only connector policy blocked this dashboard refresh"
+        );
+      }
+
+      const notebook = state.notebooks[normalizedWidget.notebookId];
+      const cell = notebook?.cells[normalizedWidget.cellId];
       if (!notebook || !cell) {
-        return fail("CELL_NOT_FOUND", `Widget source cell ${widget.cellId} not found`);
+        return fail("CELL_NOT_FOUND", `Widget source cell ${normalizedWidget.cellId} not found`);
       }
 
+      const startedAt = isoNow();
       const execution = await ctx.runtime.executor.execute(plan, {
         workspaceId: payload.workspaceId,
         notebook,
@@ -863,19 +1243,30 @@ export function createCoreCommandHandlers(): CommandHandler[] {
       const resultId = `dash-${deterministicHash({ dashboardId: payload.dashboardId, widgetId: payload.widgetId, at: isoNow() }).slice(1, 11)}`;
       const result: ResultRecord = {
         id: resultId,
-        notebookId: widget.notebookId,
-        cellId: widget.cellId,
+        notebookId: normalizedWidget.notebookId,
+        cellId: normalizedWidget.cellId,
         prompt: cell.prompt,
         executionPlan: plan,
         toolInvocations: execution.invocations,
-        datasets: execution.datasets,
-        artifacts: execution.artifacts,
+        datasets: execution.datasets.map((dataset) => ({
+          ...dataset,
+          metadata: {
+            ...dataset.metadata,
+            notebookId: normalizedWidget.notebookId,
+            cellId: normalizedWidget.cellId,
+            planId: plan.id,
+            executionId: resultId
+          }
+        })),
+        artifacts: withCellMetadata(execution.artifacts, normalizedWidget.notebookId, normalizedWidget.cellId, plan.id),
         status: execution.status,
         summary: execution.summary,
         metadata: {
           dashboardRefresh: true,
           dashboardId: payload.dashboardId,
-          widgetId: payload.widgetId
+          widgetId: payload.widgetId,
+          widgetType: normalizedWidget.widgetType,
+          refreshPolicy: normalizedWidget.refresh.policy
         },
         provenance: {
           source: "system",
@@ -883,18 +1274,65 @@ export function createCoreCommandHandlers(): CommandHandler[] {
           runId: resultId,
           timestamp: isoNow()
         },
-        createdAt: isoNow(),
-        startedAt: isoNow(),
+        createdAt: startedAt,
+        startedAt,
         endedAt: execution.completedAt
       };
 
       await ctx.runtime.persistenceAdapter.saveResult({
         workspaceId: payload.workspaceId,
-        notebookId: widget.notebookId,
+        notebookId: normalizedWidget.notebookId,
         result
       });
 
+      const refreshedAt = isoNow();
+      const updatedWidget: DashboardWidgetModel = {
+        ...normalizedWidget,
+        sourceResultId: resultId,
+        refresh: {
+          ...normalizedWidget.refresh,
+          lastRefreshedAt: refreshedAt
+        },
+        metadata: {
+          ...normalizedWidget.metadata,
+          runStatusTimeline: [
+            ...buildRunStatusTimeline(state, normalizedWidget.sourcePlanId, normalizedWidget.sourceResultId),
+            {
+              stage: "execution",
+              status: execution.status,
+              at: startedAt
+            },
+            {
+              stage: "completion",
+              status: execution.status,
+              at: execution.completedAt
+            }
+          ],
+          freshness: {
+            refreshedAt
+          }
+        },
+        updatedAt: refreshedAt
+      };
+
+      const updatedDashboard: DashboardModel = {
+        ...dashboard,
+        widgets: {
+          ...dashboard.widgets,
+          [updatedWidget.id]: updatedWidget
+        },
+        updatedAt: refreshedAt
+      };
+
+      await ctx.runtime.persistenceAdapter.saveDashboard({
+        workspaceId: payload.workspaceId,
+        dashboard: updatedDashboard
+      });
+
       return ok([
+        eventFromCommand(command, "dashboard.saved", {
+          dashboard: updatedDashboard
+        }),
         eventFromCommand(command, "result.persisted", {
           result
         }),

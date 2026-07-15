@@ -29,6 +29,30 @@ const runtime = createNotebookKit({
   planner: createDeterministicPlanner(),
   executor: createDeterministicExecutor(),
   tools: [createZeppelinToolPlugin(), createJupyterToolPlugin()],
+  connectorPolicy: {
+    enabled: true
+  },
+  hooks: {
+    beforeCommand(command, capabilities) {
+      if (command.type === "artifact.export" && !capabilities.includes("artifact:export")) {
+        return {
+          allow: false,
+          code: "CAPABILITY_REQUIRED",
+          message: "Missing artifact:export"
+        };
+      }
+    },
+    canRenderWidget(widgetType, capabilities) {
+      return widgetType !== "connectorHealthPanel" || capabilities.includes("widget:health");
+    },
+    resolveSemanticContext({ principal }) {
+      return {
+        metadata: {
+          principalId: principal.id
+        }
+      };
+    }
+  },
   policy: {
     requireApproval: true
   }

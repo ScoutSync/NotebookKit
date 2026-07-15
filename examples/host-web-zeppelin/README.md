@@ -10,7 +10,9 @@ Primary end-to-end UI sample for the new artifact-notebook platform.
 - deterministic execution (`execution.run`) and artifact rendering
 - result history timeline with dataset/artifact counts
 - export framework (`googleSheets`, `csv`, `excel`, `markdown`, `pdf`, `json`, `notion`, `airtable`)
-- dashboard pinning by artifact reference
+- dashboard pinning with widget type + refresh policy (`manual`, `hourly`, `daily`)
+- widget capability gating via `hooks.canRenderWidget`
+- source freshness, run-status timeline, and provenance metadata visibility
 - scheduled dashboard refresh trigger (`dashboard.refresh.run`)
 - template save and template clone workflows
 - result share/rerun/compare/search operations

@@ -93,6 +93,40 @@ export interface KPIArtifact
     }
   > {}
 
+export type DashboardWidgetType =
+  | "kpiStatCard"
+  | "sparklineTrend"
+  | "sourceFreshnessBadge"
+  | "runStatusTimeline"
+  | "dataQualityScore"
+  | "anomalyAlert"
+  | "transferTracker"
+  | "connectorHealthPanel"
+  | "artifactReference";
+
+export type WidgetRefreshPolicy = "manual" | "hourly" | "daily";
+
+export interface DashboardWidgetRefreshModel {
+  policy: WidgetRefreshPolicy;
+  cron?: string;
+  staleAfterMinutes?: number;
+  lastRefreshedAt?: string;
+}
+
+export interface DashboardWidgetDataSourceModel {
+  sourceId: string;
+  sourceType: "artifact" | "dataset" | "connector";
+  readOnly: true;
+  metadata: Record<string, unknown>;
+}
+
+export interface DashboardWidgetProvenanceModel {
+  pinnedAt: string;
+  pinnedBy: string;
+  sourceArtifactId: string;
+  sourceArtifactProvenance: ProvenanceRecord;
+}
+
 export interface JsonArtifact
   extends ArtifactBase<
     "json",
@@ -159,6 +193,8 @@ export interface DashboardWidgetArtifact
       dashboardId: string;
       sourceArtifactId: string;
       schedule?: string;
+      widgetType?: DashboardWidgetType;
+      refreshPolicy?: WidgetRefreshPolicy;
     }
   > {}
 
@@ -346,12 +382,17 @@ export interface ApprovalDecision {
 
 export interface DashboardWidgetModel {
   id: string;
+  widgetType: DashboardWidgetType;
   title: string;
   notebookId: string;
   cellId: string;
   sourceArtifactId: string;
   sourcePlanId: string;
   sourceResultId?: string;
+  refresh: DashboardWidgetRefreshModel;
+  dataSource: DashboardWidgetDataSourceModel;
+  provenance: DashboardWidgetProvenanceModel;
+  // Legacy schedule field retained for host compatibility.
   cronSchedule?: string;
   metadata: Record<string, unknown>;
   createdAt: string;
@@ -870,6 +911,61 @@ export interface NotebookPolicy {
   allowExportFormats?: ExportFormat[];
 }
 
+export interface ReadOnlyConnectorPolicy {
+  enabled?: boolean;
+  allowHttpVerbs?: string[];
+  denySqlKeywords?: string[];
+}
+
+export interface NotebookPrincipal {
+  id: string;
+  capabilities: string[];
+  metadata?: Record<string, unknown>;
+}
+
+export interface CommandGateDecision {
+  allow: boolean;
+  code?: string;
+  message?: string;
+}
+
+export interface ResolveSemanticContextInput {
+  workspaceId: string;
+  notebookId: string;
+  principal: NotebookPrincipal;
+}
+
+export interface ResolveSemanticContextResult {
+  semanticDocuments?: SemanticDocument[];
+  metadata?: Record<string, unknown>;
+}
+
+export interface NotebookRuntimeHooks {
+  beforeCommand?(
+    command: Command,
+    principalCapabilities: string[]
+  ):
+    | void
+    | CommandGateDecision
+    | Promise<void | CommandGateDecision>;
+  canRenderWidget?(widgetType: DashboardWidgetType, capabilities: string[]): boolean;
+  resolveSemanticContext?(
+    input: ResolveSemanticContextInput
+  ):
+    | ResolveSemanticContextResult
+    | SemanticDocument[]
+    | void
+    | Promise<ResolveSemanticContextResult | SemanticDocument[] | void>;
+  onAuditEvent?(event: {
+    action: string;
+    commandType: string;
+    notebookId?: string;
+    principalId: string;
+    timestamp: string;
+    metadata?: Record<string, unknown>;
+  }): void;
+}
+
 export interface CellTypePlugin {
   id: string;
   kind: CellKind;
@@ -887,6 +983,8 @@ export interface CreateNotebookKitOptions {
   planner: AIPlanner;
   executor: PlanExecutor;
   policy?: NotebookPolicy;
+  connectorPolicy?: ReadOnlyConnectorPolicy;
+  hooks?: NotebookRuntimeHooks;
   telemetry?: TelemetryApi;
   logger?: Logger;
   tools?: ToolPlugin[];
@@ -911,5 +1009,7 @@ export interface NotebookKitRuntime {
   executor: PlanExecutor;
   persistenceAdapter: NotebookPersistenceAdapter;
   policy: NotebookPolicy;
+  connectorPolicy: Required<ReadOnlyConnectorPolicy>;
+  hooks: NotebookRuntimeHooks;
   dispose(): void;
 }

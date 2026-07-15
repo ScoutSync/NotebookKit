@@ -114,6 +114,34 @@ export function createHostRuntime(config: HostWebEnvConfig): HostRuntimeArtifact
     ],
     policy: {
       requireApproval: config.requireApproval
+    },
+    connectorPolicy: {
+      enabled: true
+    },
+    hooks: {
+      canRenderWidget(widgetType, capabilities) {
+        const capabilityByWidget: Record<string, string | undefined> = {
+          kpiStatCard: "widget:kpi",
+          sparklineTrend: "widget:sparkline",
+          sourceFreshnessBadge: "widget:freshness",
+          runStatusTimeline: "widget:timeline",
+          dataQualityScore: "widget:quality",
+          anomalyAlert: "widget:anomaly",
+          transferTracker: "widget:transfer",
+          connectorHealthPanel: "widget:health"
+        };
+
+        const requiredCapability = capabilityByWidget[widgetType];
+        return !requiredCapability || capabilities.includes(requiredCapability);
+      },
+      resolveSemanticContext({ principal }) {
+        return {
+          metadata: {
+            principalId: principal.id,
+            capabilityCount: principal.capabilities.length
+          }
+        };
+      }
     }
   });
 
