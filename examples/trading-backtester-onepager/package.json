@@ -18,7 +18,7 @@
     "@notebook/jupyter": "workspace:*",
     "@notebook/react": "workspace:*",
     "@notebook/zeppelin": "workspace:*",
-    "react": "^19.1.1",
+    "react": "^19.2.8",
     "react-dom": "^19.1.1",
     "recharts": "^3.9.2"
   },
